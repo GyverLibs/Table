@@ -126,12 +126,25 @@ class table_t {
 
     // зарезервировать количество строк
     bool reserve(uint16_t rows) {
-        return cols() ? _data.resize(rows * _rowSize) : 0;
+        if (!cols() || !_rowSize) return false;
+
+        size_t size = (size_t)rows * _rowSize;
+        return size <= _data.size() || _data.resize(size);
+    }
+
+    // освободить неиспользуемую память
+    bool shrinkToFit() {
+        return _data.resize((size_t)_rows * _rowSize);
     }
 
     // установить лимит кол-ва строк для add/append, будет прокручивать при превышении. 0 - отключить
     void setLimit(uint16_t limit) {
         _limit = limit;
+    }
+
+    // вместимость таблицы в строках
+    size_t capacity() const {
+        return _rowSize ? _data.size() / _rowSize : 0;
     }
 
     // добавить строку в конец
@@ -157,8 +170,9 @@ class table_t {
     }
 
     // удалить все строки
-    void removeAll() {
+    void removeAll(bool freeMemory = false) {
         _rows = 0;
+        if (freeMemory) _data.reset();
         _change();
     }
 
@@ -223,6 +237,7 @@ class table_t {
     }
 
     void* _cellP(uint16_t row, uint8_t col) {
+        if (row >= _rows || col >= _types.size()) return nullptr;
         return _data.buf() + row * _rowSize + _shifts[col];
     }
 
@@ -232,7 +247,11 @@ class table_t {
     }
 
    protected:
+#ifdef TABLE_ROW_16BIT
+    gtl::array<uint16_t> _shifts;
+#else
     gtl::array<uint8_t> _shifts;
+#endif
     gtl::array<uint8_t> _types;
     gtl::array<uint8_t> _data;
     uint16_t _rowSize = 0;

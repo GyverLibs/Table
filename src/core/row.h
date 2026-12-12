@@ -22,6 +22,14 @@ class Row {
         _write(args...);
     }
 
+    bool valid() const {
+        return row < t.rows();
+    }
+
+    explicit operator bool() const {
+        return valid();
+    }
+
    private:
     uint16_t row;
     tbl::table_t& t;
